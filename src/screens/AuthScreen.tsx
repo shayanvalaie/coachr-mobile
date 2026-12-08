@@ -11,6 +11,9 @@ import {
 import PasswordResetForm from "../components/auth/PasswordResetForm";
 import AuthForm from "../components/auth/AuthForm";
 import AuthHeader from "../components/auth/AuthHeader";
+import SocialSignInButtons from "../components/auth/SocialSignInButtons";
+import { requestIdentityToken, socialProviders } from "../lib/auth/socialIdentity";
+import type { SocialProvider } from "../lib/backend/types";
 import { PRIVACY_URL, TERMS_URL } from "../lib/privacy/contracts";
 import { AppPressable, AppText, Reveal, ScreenContainer } from "../components/ui";
 import { space } from "../theme/tokens";
@@ -146,6 +149,28 @@ const AuthScreen = () => {
     }
   };
 
+  const handleSocialSignIn = async (provider: SocialProvider) => {
+    if (retryAt !== null && Date.now() < retryAt) return;
+    setError(null);
+    setStatus(null);
+    setLoading(true);
+    try {
+      const identityToken = await requestIdentityToken(provider);
+      if (identityToken === null) return;
+      const { error: signInError } =
+        await backendClient.auth.signInWithIdentityToken({
+          provider,
+          identityToken,
+        });
+      if (signInError) throw signInError;
+    } catch (err: any) {
+      setRetryAt(retryDeadline(err));
+      setError(err?.message ?? "Something went wrong. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleResendVerification = async () => {
     if (retryAt !== null && Date.now() < retryAt) return;
     if (!verificationEmail) return;
@@ -214,28 +239,39 @@ const AuthScreen = () => {
                 }}
               />
             ) : (
-              <AuthForm
-                onForgotPassword={() => setResettingPassword(true)}
-                mode={mode}
-                email={email}
-                password={password}
-                confirm={confirm}
-                acceptedTerms={acceptedTerms}
-                onToggleAcceptedTerms={() => setAcceptedTerms((prev) => !prev)}
-                verificationEmail={verificationEmail}
-                verificationCode={verificationCode}
-                status={status}
-                error={error}
-                loading={loading}
-                onEmailChange={setEmail}
-                onPasswordChange={setPassword}
-                onConfirmChange={setConfirm}
-                onVerificationCodeChange={setVerificationCode}
-                onSubmit={handleSubmit}
-                onResendVerification={handleResendVerification}
-                onCancelVerification={handleCancelVerification}
-                onToggleMode={handleToggleMode}
-              />
+              <View style={styles.signIn}>
+                <AuthForm
+                  onForgotPassword={() => setResettingPassword(true)}
+                  mode={mode}
+                  email={email}
+                  password={password}
+                  confirm={confirm}
+                  acceptedTerms={acceptedTerms}
+                  onToggleAcceptedTerms={() => setAcceptedTerms((prev) => !prev)}
+                  verificationEmail={verificationEmail}
+                  verificationCode={verificationCode}
+                  status={status}
+                  error={error}
+                  loading={loading}
+                  onEmailChange={setEmail}
+                  onPasswordChange={setPassword}
+                  onConfirmChange={setConfirm}
+                  onVerificationCodeChange={setVerificationCode}
+                  onSubmit={handleSubmit}
+                  onResendVerification={handleResendVerification}
+                  onCancelVerification={handleCancelVerification}
+                  onToggleMode={handleToggleMode}
+                />
+                {socialProviders.length > 0 && !verificationEmail ? (
+                  <SocialSignInButtons
+                    providers={socialProviders}
+                    disabled={loading}
+                    onPress={(provider) => {
+                      void handleSocialSignIn(provider);
+                    }}
+                  />
+                ) : null}
+              </View>
             )}
             {retryAt !== null ? <RateLimitNotice retryAt={retryAt} /> : null}
             <View style={{flexDirection: "row", gap: space.md}}>
@@ -266,6 +302,9 @@ const styles = StyleSheet.create({
   },
   stack: {
     gap: space.xl * 2,
+  },
+  signIn: {
+    gap: space.md,
   },
 });
 
