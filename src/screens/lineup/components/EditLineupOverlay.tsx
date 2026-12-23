@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from "react";
 import {
+  Platform,
   Pressable,
   StyleSheet,
   useWindowDimensions,
@@ -52,6 +53,8 @@ const EXPORT_MENU_WIDTH = 168;
 const RESTORE_CLEARANCE = 46;
 // Uniform gap between the card and the screen edges in fullscreen.
 const FULLSCREEN_GAP = space.xs;
+// iPadOS can ignore the landscape lock, so the editor must also work upright.
+const IS_IPAD = Platform.OS === "ios" && Platform.isPad;
 
 // Full-screen (landscape) lineup editor. This is intentionally an absolute
 // overlay rather than a Sheet: it locks the device to landscape and needs the
@@ -84,7 +87,8 @@ const EditLineupOverlay = ({
   // reading as a jump/flicker. Hold the card back until the window is actually
   // landscape so it appears once, already at its final size. The solid `screen`
   // background covers the screen during the rotation, so there is no flash.
-  const isLandscape = width > height;
+  // iPads may never rotate, so waiting there would leave the screen blank.
+  const isReadyToShow = IS_IPAD || width > height;
   const gridScrollRef = useAnimatedRef<Animated.ScrollView>();
   const exportButtonRef = useRef<View>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -153,7 +157,7 @@ const EditLineupOverlay = ({
               },
         ]}
       >
-        {isLandscape && (
+        {isReadyToShow && (
           <>
         {!isFullscreen && (
           <Animated.View
