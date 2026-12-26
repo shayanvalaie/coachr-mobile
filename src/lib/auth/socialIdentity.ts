@@ -4,7 +4,7 @@ import {
   isSuccessResponse,
 } from "@react-native-google-signin/google-signin";
 import { Platform } from "react-native";
-import type { SocialProvider } from "../backend/types";
+import type { SocialCredential, SocialProvider } from "../backend/types";
 
 const GOOGLE_IOS_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID;
 
@@ -23,7 +23,7 @@ export const socialProviderLabel: Record<SocialProvider, string> = {
   google: "Google",
 };
 
-const requestAppleIdentityToken = async (): Promise<string | null> => {
+const requestAppleCredential = async (): Promise<SocialCredential | null> => {
   let credential: AppleAuthentication.AppleAuthenticationCredential;
   try {
     credential = await AppleAuthentication.signInAsync({
@@ -36,10 +36,13 @@ const requestAppleIdentityToken = async (): Promise<string | null> => {
   if (!credential.identityToken) {
     throw new Error("Apple did not return a sign-in token. Please try again.");
   }
-  return credential.identityToken;
+  return {
+    identityToken: credential.identityToken,
+    authorizationCode: credential.authorizationCode ?? undefined,
+  };
 };
 
-const requestGoogleIdentityToken = async (): Promise<string | null> => {
+const requestGoogleCredential = async (): Promise<SocialCredential | null> => {
   if (!GOOGLE_IOS_CLIENT_ID) {
     throw new Error("Google sign-in is not set up in this version of the app.");
   }
@@ -49,14 +52,14 @@ const requestGoogleIdentityToken = async (): Promise<string | null> => {
   if (!response.data.idToken) {
     throw new Error("Google did not return a sign-in token. Please try again.");
   }
-  return response.data.idToken;
+  return { identityToken: response.data.idToken };
 };
 
-// Runs the provider's native sign-in sheet. Resolves to the identity token the
+// Runs the provider's native sign-in sheet. Resolves to the credential the
 // backend verifies, or null when the user dismisses the sheet.
-export const requestIdentityToken = (
+export const requestSocialCredential = (
   provider: SocialProvider,
-): Promise<string | null> =>
+): Promise<SocialCredential | null> =>
   provider === "apple"
-    ? requestAppleIdentityToken()
-    : requestGoogleIdentityToken();
+    ? requestAppleCredential()
+    : requestGoogleCredential();

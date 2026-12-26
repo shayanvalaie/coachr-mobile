@@ -600,10 +600,10 @@ export const fastApiBackendClient: BackendClient = {
         "Failed to sign in",
         "SIGNED_IN",
       ),
-    signInWithIdentityToken: async ({ provider, identityToken }) =>
+    signInWithIdentityToken: async ({ provider, identityToken, authorizationCode }) =>
       authWithSessionPayload(
         "/auth/social",
-        { provider, identityToken },
+        { provider, identityToken, authorizationCode },
         "Failed to sign in",
         "SIGNED_IN",
       ),

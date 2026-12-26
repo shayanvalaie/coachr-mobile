@@ -2,9 +2,9 @@ import { useRef, useState } from "react";
 import { Alert, Linking, ScrollView, StyleSheet } from "react-native";
 import { AppText, Button, Input, Sheet } from "../ui";
 import { useBackendAuth } from "../../hooks/useBackendAuth";
-import { requestIdentityToken, socialProviderLabel } from "../../lib/auth/socialIdentity";
+import { requestSocialCredential, socialProviderLabel } from "../../lib/auth/socialIdentity";
 import { backendClient } from "../../lib/backend/client";
-import type { AccountDeletionProof, SocialProvider } from "../../lib/backend/types";
+import type { AccountDeletionProof, SocialCredential, SocialProvider } from "../../lib/backend/types";
 import { space } from "../../theme/tokens";
 
 type Props = { onClose: () => void };
@@ -47,15 +47,15 @@ export default function DeleteAccountSheet({ onClose }: Props) {
   // Passwordless accounts prove ownership by signing in with the linked provider again.
   const removeWithProvider = async (provider: SocialProvider) => {
     setError(null);
-    let identityToken: string | null;
+    let credential: SocialCredential | null;
     try {
-      identityToken = await requestIdentityToken(provider);
+      credential = await requestSocialCredential(provider);
     } catch (err) {
       setError(err instanceof Error ? err.message : `Unable to confirm with ${socialProviderLabel[provider]}. Please try again.`);
       return;
     }
-    if (identityToken === null) return;
-    await remove({ provider, identityToken });
+    if (credential === null) return;
+    await remove({ provider, identityToken: credential.identityToken });
   };
 
   const confirm = (onConfirmed: () => void) => {

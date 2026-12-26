@@ -12,7 +12,7 @@ import PasswordResetForm from "../components/auth/PasswordResetForm";
 import AuthForm from "../components/auth/AuthForm";
 import AuthHeader from "../components/auth/AuthHeader";
 import SocialSignInButtons from "../components/auth/SocialSignInButtons";
-import { requestIdentityToken, socialProviders } from "../lib/auth/socialIdentity";
+import { requestSocialCredential, socialProviders } from "../lib/auth/socialIdentity";
 import type { SocialProvider } from "../lib/backend/types";
 import { PRIVACY_URL, TERMS_URL } from "../lib/privacy/contracts";
 import { AppPressable, AppText, Reveal, ScreenContainer } from "../components/ui";
@@ -155,12 +155,12 @@ const AuthScreen = () => {
     setStatus(null);
     setLoading(true);
     try {
-      const identityToken = await requestIdentityToken(provider);
-      if (identityToken === null) return;
+      const credential = await requestSocialCredential(provider);
+      if (credential === null) return;
       const { error: signInError } =
         await backendClient.auth.signInWithIdentityToken({
           provider,
-          identityToken,
+          ...credential,
         });
       if (signInError) throw signInError;
     } catch (err: any) {

@@ -208,10 +208,10 @@ test('pending-purchase cleanup failure is reported after acknowledged account de
 test('identity token sign-in posts to the social endpoint and stores the returned session', async () => {
   const socialSession = { ...session, user: { id: 'social', email: 'social@example.com', signInMethods: ['apple'] } };
   const { client, events, calls } = harness(async () => response(200, { session: socialSession }));
-  const result = await client.auth.signInWithIdentityToken({ provider: 'apple', identityToken: 'apple-token' });
+  const result = await client.auth.signInWithIdentityToken({ provider: 'apple', identityToken: 'apple-token', authorizationCode: 'apple-code' });
   assert.equal(result.error, null);
   assert.equal(calls[0].path, '/auth/social');
-  assert.deepEqual(calls[0].body, { provider: 'apple', identityToken: 'apple-token' });
+  assert.deepEqual(calls[0].body, { provider: 'apple', identityToken: 'apple-token', authorizationCode: 'apple-code' });
   assert.deepEqual([...(await client.auth.getSession()).data.session.user.signInMethods], ['apple']);
   assert.ok(events.some(([event, value]) => event === 'SIGNED_IN' && value.user.id === 'social'));
 });

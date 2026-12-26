@@ -22,6 +22,12 @@ export type BackendAuthEvent =
 export type SocialProvider = "apple" | "google";
 export type SignInMethod = "password" | SocialProvider;
 
+export type SocialCredential = {
+  identityToken: string;
+  // Apple only: lets the backend revoke this sign-in when the account is deleted.
+  authorizationCode?: string;
+};
+
 // What confirms an account deletion: the password, or a fresh identity token
 // from a linked Apple/Google account.
 export type AccountDeletionProof =
@@ -208,10 +214,9 @@ export type BackendClient = PrivacyApi & ModerationApi & {
       email: string;
       password: string;
     }) => Promise<BackendAuthResponse>;
-    signInWithIdentityToken: (input: {
-      provider: SocialProvider;
-      identityToken: string;
-    }) => Promise<BackendAuthResponse>;
+    signInWithIdentityToken: (
+      input: { provider: SocialProvider } & SocialCredential,
+    ) => Promise<BackendAuthResponse>;
     signUp: (input: {
       email: string;
       password: string;
