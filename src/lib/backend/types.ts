@@ -19,6 +19,21 @@ export type BackendAuthEvent =
   | "SIGNED_OUT"
   | "TOKEN_REFRESHED";
 
+export type SocialProvider = "apple" | "google";
+export type SignInMethod = "password" | SocialProvider;
+
+export type SocialCredential = {
+  identityToken: string;
+  // Apple only: lets the backend revoke this sign-in when the account is deleted.
+  authorizationCode?: string;
+};
+
+// What confirms an account deletion: the password, or a fresh identity token
+// from a linked Apple/Google account.
+export type AccountDeletionProof =
+  | { password: string }
+  | { provider: SocialProvider; identityToken: string };
+
 export type BackendSession = {
   accessToken: string;
   refreshToken: string | null;
@@ -26,6 +41,9 @@ export type BackendSession = {
   user: {
     id: string;
     email: string | null;
+    // Missing on sessions stored before Apple/Google sign-in shipped, until
+    // the next token refresh. Every such account has a password.
+    signInMethods?: SignInMethod[];
   };
 };
 
@@ -196,6 +214,9 @@ export type BackendClient = PrivacyApi & ModerationApi & {
       email: string;
       password: string;
     }) => Promise<BackendAuthResponse>;
+    signInWithIdentityToken: (
+      input: { provider: SocialProvider } & SocialCredential,
+    ) => Promise<BackendAuthResponse>;
     signUp: (input: {
       email: string;
       password: string;
@@ -211,7 +232,7 @@ export type BackendClient = PrivacyApi & ModerationApi & {
     }) => Promise<{ error: Error | null }>;
     forgotPassword: (input: { email: string }) => Promise<{ error: Error | null }>;
     resetPassword: (input: { email: string; code: string; password: string }) => Promise<{ error: Error | null }>;
-    deleteAccount: (password: string) => Promise<{ error: Error | null; cleanupError: Error | null }>;
+    deleteAccount: (proof: AccountDeletionProof) => Promise<{ error: Error | null; cleanupError: Error | null }>;
     signOut: (options?: {
       scope?: "global" | "local";
     }) => Promise<{ error: Error | null }>;

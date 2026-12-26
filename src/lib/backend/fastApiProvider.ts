@@ -601,6 +601,13 @@ export const fastApiBackendClient: BackendClient = {
         "Failed to sign in",
         "SIGNED_IN",
       ),
+    signInWithIdentityToken: async ({ provider, identityToken, authorizationCode }) =>
+      authWithSessionPayload(
+        "/auth/social",
+        { provider, identityToken, authorizationCode },
+        "Failed to sign in",
+        "SIGNED_IN",
+      ),
     signUp: async ({ email, password }) =>
       authWithSessionPayload(
         "/auth/signup",
@@ -646,7 +653,7 @@ export const fastApiBackendClient: BackendClient = {
         return { error: toError(err) };
       }
     },
-    deleteAccount: async (password) => {
+    deleteAccount: async (proof) => {
       await ensureLoaded();
       if (deletingAccount) return { error: new Error("Account deletion is in progress."), cleanupError: null };
       if (!cachedSession) return { error: new Error("You are not signed in."), cleanupError: null };
@@ -666,7 +673,7 @@ export const fastApiBackendClient: BackendClient = {
           if (deletionEpoch !== sessionEpoch) throw new Error("Account changed. Please try again.");
           return await authedRequest(
             "/auth/account",
-            { method: "DELETE", body: JSON.stringify({ password }), signal },
+            { method: "DELETE", body: JSON.stringify(proof), signal },
             "Unable to delete your account",
           ) as { ok: boolean; deletedTeamIds: string[] };
         });

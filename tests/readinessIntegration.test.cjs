@@ -75,7 +75,7 @@ for (const transition of ['signout', 'switch', 'delete']) {
     const reading = client.getMyTeam().then(data => ({ data }), error => ({ error }));
     await new Promise(setImmediate);
     if (transition === 'delete') {
-      assert.equal((await client.auth.deleteAccount('password-a')).error, null);
+      assert.equal((await client.auth.deleteAccount({ password: 'password-a' })).error, null);
     } else {
       await client.auth.signOut({ scope: 'local' });
     }
@@ -124,7 +124,7 @@ test('late sign-in cannot revive a signed-out session', async () => {
 test('acknowledged deletion after local signout still cleans the original account', async () => {
   const gate = deferred();
   const { client, storage, calls } = harness(async () => gate.promise);
-  const deleting = client.auth.deleteAccount('password-a');
+  const deleting = client.auth.deleteAccount({ password: 'password-a' });
   await new Promise(setImmediate);
   await client.auth.signOut({ scope: 'local' });
   const signingIn = await client.auth.signInWithPassword({ email: 'b@example.com', password: 'password-b' });
@@ -146,7 +146,7 @@ test('sign-in started before deletion cannot replace its originating session', a
   const { client } = harness(async ({ path }) => path === '/auth/signin' ? signInGate.promise : deleteGate.promise);
   const signingIn = client.auth.signInWithPassword({ email: 'b@example.com', password: 'password-b' });
   await new Promise(setImmediate);
-  const deleting = client.auth.deleteAccount('password-a');
+  const deleting = client.auth.deleteAccount({ password: 'password-a' });
   await new Promise(setImmediate);
   signInGate.resolve(response(200, { session: accountSession('b') }));
   assert.match((await signingIn).error.message, /deletion is in progress/);

@@ -78,7 +78,7 @@ test('verification and resend send the signup password', async () => {
 
 test('incorrect deletion password preserves the session and local data', async () => {
   const { client, storage, calls } = harness(async () => response(400, { detail: 'Incorrect password' }));
-  const result = await client.auth.deleteAccount('incorrect');
+  const result = await client.auth.deleteAccount({ password: 'incorrect' });
   assert.match(result.error.message, /Incorrect password/);
   assert.equal((await client.auth.getSession()).data.session.user.id, 'owner');
   assert.ok(storage.has('coachr_setup_wizard_v2.owner'));
@@ -90,7 +90,7 @@ test('incorrect deletion password preserves the session and local data', async (
 
 test('successful deletion clears only owned storage and emits signed out', async () => {
   const { client, storage, events, calls } = harness(async () => response(200, { ok: true, deletedTeamIds: ['team'] }));
-  assert.equal((await client.auth.deleteAccount('owner-password')).error, null);
+  assert.equal((await client.auth.deleteAccount({ password: 'owner-password' })).error, null);
   assert.equal(calls[0].method, 'DELETE');
   assert.equal(calls[0].body.password, 'owner-password');
   assert.equal((await client.auth.getSession()).data.session, null);
@@ -100,7 +100,7 @@ test('successful deletion clears only owned storage and emits signed out', async
 
 test('local cleanup failure is reported separately after committed deletion', async () => {
   const { client, storage } = harness(async () => response(200, { ok: true, deletedTeamIds: ['team'] }), { failCleanup: true });
-  const result = await client.auth.deleteAccount('owner-password');
+  const result = await client.auth.deleteAccount({ password: 'owner-password' });
   assert.equal(result.error, null);
   assert.match(result.cleanupError.message, /Storage unavailable/);
   assert.equal((await client.auth.getSession()).data.session, null);
@@ -126,7 +126,7 @@ test('deletion waits for an existing refresh then removes its credentials', asyn
   await client.auth.getSession();
   const refreshing = client.auth.refreshSession();
   await new Promise(setImmediate);
-  const deleting = client.auth.deleteAccount('owner-password');
+  const deleting = client.auth.deleteAccount({ password: 'owner-password' });
   await new Promise(setImmediate);
   assert.equal(calls.length, 1);
   gate.resolve(response(200, { session: { ...session, accessToken: 'new-access' } }));
@@ -140,9 +140,9 @@ test('deletion waits for an existing refresh then removes its credentials', asyn
 test('deletion blocks duplicate submissions and other account requests', async () => {
   const gate = deferred();
   const { client, calls } = harness(async () => gate.promise);
-  const deleting = client.auth.deleteAccount('owner-password');
+  const deleting = client.auth.deleteAccount({ password: 'owner-password' });
   await new Promise(setImmediate);
-  const second = await client.auth.deleteAccount('owner-password');
+  const second = await client.auth.deleteAccount({ password: 'owner-password' });
   assert.match(second.error.message, /in progress/);
   await assert.rejects(client.getMyTeam(), /in progress/);
   assert.equal(calls.length, 1);
@@ -154,7 +154,7 @@ test('refresh started during deletion cannot restore the deleted session', async
   const deleteGate = deferred();
   const refreshGate = deferred();
   const { client, storage } = harness(async ({ path }) => path === '/auth/refresh' ? refreshGate.promise : deleteGate.promise);
-  const deleting = client.auth.deleteAccount('owner-password');
+  const deleting = client.auth.deleteAccount({ password: 'owner-password' });
   await new Promise(setImmediate);
   const refreshing = client.auth.refreshSession();
   await new Promise(setImmediate);
@@ -168,7 +168,7 @@ test('refresh started during deletion cannot restore the deleted session', async
 
 test('network failure leaves account state available for retry', async () => {
   const { client, storage } = harness(async () => { throw new TypeError('Network request failed'); });
-  const result = await client.auth.deleteAccount('owner-password');
+  const result = await client.auth.deleteAccount({ password: 'owner-password' });
   assert.equal(result.error.code, 'NETWORK_ERROR');
   assert.equal((await client.auth.getSession()).data.session.user.id, 'owner');
   assert.ok(storage.has('@coachr/subscription'));
@@ -195,7 +195,7 @@ test('an old request cannot retry with a different signed-in account', async () 
 
 test('pending-purchase cleanup failure is reported after acknowledged account deletion', async () => {
   const { client, storage } = harness(async () => response(200, { ok: true, deletedTeamIds: ['team'] }), { failPendingCleanup: true });
-  const result = await client.auth.deleteAccount('owner-password');
+  const result = await client.auth.deleteAccount({ password: 'owner-password' });
   assert.equal(result.error, null);
   assert.match(result.cleanupError.message, /Pending storage unavailable/);
   assert.equal((await client.auth.getSession()).data.session, null);
@@ -203,4 +203,30 @@ test('pending-purchase cleanup failure is reported after acknowledged account de
   assert.ok(!storage.has('coachr_setup_wizard_v2.owner'));
   assert.ok(storage.has('pending.owner'));
   assert.ok(storage.has('pending.other'));
+});
+
+test('identity token sign-in posts to the social endpoint and stores the returned session', async () => {
+  const socialSession = { ...session, user: { id: 'social', email: 'social@example.com', signInMethods: ['apple'] } };
+  const { client, events, calls } = harness(async () => response(200, { session: socialSession }));
+  const result = await client.auth.signInWithIdentityToken({ provider: 'apple', identityToken: 'apple-token', authorizationCode: 'apple-code' });
+  assert.equal(result.error, null);
+  assert.equal(calls[0].path, '/auth/social');
+  assert.deepEqual(calls[0].body, { provider: 'apple', identityToken: 'apple-token', authorizationCode: 'apple-code' });
+  assert.deepEqual([...(await client.auth.getSession()).data.session.user.signInMethods], ['apple']);
+  assert.ok(events.some(([event, value]) => event === 'SIGNED_IN' && value.user.id === 'social'));
+});
+
+test('rejected identity token leaves the current session untouched', async () => {
+  const { client } = harness(async () => response(401, { detail: 'Google sign-in could not be verified. Please try again.' }));
+  const result = await client.auth.signInWithIdentityToken({ provider: 'google', identityToken: 'bad-token' });
+  assert.match(result.error.message, /could not be verified/);
+  assert.equal((await client.auth.getSession()).data.session.user.id, 'owner');
+});
+
+test('passwordless deletion sends the provider identity token as proof', async () => {
+  const { client, calls } = harness(async () => response(200, { ok: true, deletedTeamIds: [] }));
+  const result = await client.auth.deleteAccount({ provider: 'google', identityToken: 'google-token' });
+  assert.equal(result.error, null);
+  assert.equal(calls[0].method, 'DELETE');
+  assert.deepEqual(calls[0].body, { provider: 'google', identityToken: 'google-token' });
 });

@@ -16,6 +16,7 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "io.coachrapp.mobile",
+      "usesAppleSignIn": true,
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
       },
@@ -46,7 +47,14 @@
       "expo-screen-orientation",
       "react-native-iap",
       "expo-secure-store",
-      "@react-native-community/datetimepicker"
+      "@react-native-community/datetimepicker",
+      "expo-apple-authentication",
+      [
+        "@react-native-google-signin/google-signin",
+        {
+          "iosUrlScheme": "com.googleusercontent.apps.449694469001-lm0m7lgpgeb44cs2fgfbmdnn0tra5mno"
+        }
+      ]
     ],
     "extra": {
       "eas": {
