@@ -1,5 +1,5 @@
-import * as AppleAuthentication from "expo-apple-authentication";
-import { Image, Linking, StyleSheet, View } from "react-native";
+import type { ReactNode } from "react";
+import { Image, Linking, StyleSheet, Text, View } from "react-native";
 import { AppPressable, AppText } from "../ui";
 import type { SocialProvider } from "../../lib/backend/types";
 import { PRIVACY_URL, TERMS_URL } from "../../lib/privacy/contracts";
@@ -12,7 +12,36 @@ type Props = {
   onPress: (provider: SocialProvider) => void;
 };
 
-const BUTTON_HEIGHT = 44;
+// Apple's own logo glyph, which the iOS system font carries at this code point.
+const APPLE_LOGO = "\uF8FF";
+
+type SocialButtonProps = {
+  label: string;
+  labelColor: string;
+  logo: ReactNode;
+  disabled: boolean;
+  onPress: () => void;
+};
+
+// Sized like the form's primary button. Apple requires its button to be black
+// on white here and no smaller than the others, so every provider shares this.
+const SocialButton = ({ label, labelColor, logo, disabled, onPress }: SocialButtonProps) => (
+  <AppPressable
+    onPress={onPress}
+    disabled={disabled}
+    style={[styles.button, disabled && styles.disabled]}
+    accessibilityRole="button"
+    accessibilityLabel={label}
+    accessibilityState={{ disabled }}
+  >
+    <View style={styles.lockup}>
+      <View style={styles.logo}>{logo}</View>
+      <AppText variant="bodyLg" family="heading" style={{ color: labelColor }}>
+        {label}
+      </AppText>
+    </View>
+  </AppPressable>
+);
 
 const SocialSignInButtons = ({ providers, disabled, onPress }: Props) => (
   <View style={styles.wrapper}>
@@ -24,36 +53,33 @@ const SocialSignInButtons = ({ providers, disabled, onPress }: Props) => (
       <View style={styles.rule} />
     </View>
 
-    {/* The native Apple button has no disabled state, so the group blocks
-        touches and dims as one. */}
-    <View
-      style={[styles.buttons, disabled && styles.disabled]}
-      pointerEvents={disabled ? "none" : "auto"}
-    >
+    <View style={styles.buttons}>
       {providers.includes("apple") ? (
-        <AppleAuthentication.AppleAuthenticationButton
-          buttonType={
-            AppleAuthentication.AppleAuthenticationButtonType.CONTINUE
+        <SocialButton
+          label="Continue with Apple"
+          labelColor={theme.social.appleText}
+          logo={
+            <Text style={styles.appleLogo} allowFontScaling={false}>
+              {APPLE_LOGO}
+            </Text>
           }
-          buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.WHITE}
-          cornerRadius={radius.lg}
-          style={styles.appleButton}
+          disabled={disabled}
           onPress={() => onPress("apple")}
         />
       ) : null}
       {providers.includes("google") ? (
-        <AppPressable
+        <SocialButton
+          label="Continue with Google"
+          labelColor={theme.social.googleText}
+          logo={
+            <Image
+              source={require("../../../assets/auth/google-g.png")}
+              style={styles.googleLogo}
+            />
+          }
+          disabled={disabled}
           onPress={() => onPress("google")}
-          style={styles.googleButton}
-          accessibilityRole="button"
-          accessibilityLabel="Continue with Google"
-        >
-          <Image
-            source={require("../../../assets/auth/google-g.png")}
-            style={styles.googleLogo}
-          />
-          <AppText style={styles.googleLabel}>Continue with Google</AppText>
-        </AppPressable>
+        />
       ) : null}
     </View>
 
@@ -107,31 +133,33 @@ const styles = StyleSheet.create({
   disabled: {
     opacity: 0.5,
   },
-  appleButton: {
-    width: "100%",
-    height: BUTTON_HEIGHT,
-  },
-  googleButton: {
-    height: BUTTON_HEIGHT,
+  button: {
+    minHeight: 52,
     borderRadius: radius.lg,
     backgroundColor: theme.social.surface,
-    flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: space.xs,
+  },
+  // Wide enough for the longest label, so both logos start at the same point.
+  lockup: {
+    minWidth: 188,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.sm,
+  },
+  logo: {
+    width: 24,
+    alignItems: "center",
+  },
+  appleLogo: {
+    fontFamily: "System",
+    fontSize: 22,
+    lineHeight: 26,
+    color: theme.social.appleText,
   },
   googleLogo: {
-    width: 18,
-    height: 18,
-  },
-  // Matches the system type Apple draws inside its own button so the two
-  // read as a pair.
-  googleLabel: {
-    fontFamily: "System",
-    fontSize: 19,
-    lineHeight: 23,
-    fontWeight: "500",
-    color: theme.social.text,
+    width: 20,
+    height: 20,
   },
   consent: {
     textAlign: "center",

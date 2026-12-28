@@ -56,7 +56,8 @@ const forestDark = {
   // Apple and Google sign-in buttons keep their own brand colors on any theme.
   social: {
     surface: "#ffffff",
-    text: "#1f1f1f",
+    appleText: "#000000",
+    googleText: "#1f1f1f",
   },
   // Off-palette rose that marks women across the app (roster tags, lineup
   // rows, wizard chips). Kept distinct from both accent and danger.
